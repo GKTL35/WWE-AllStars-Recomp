@@ -9,6 +9,7 @@
 //   boot-trace.log, crash.log: ps4-kit's start-up trace and crash record
 #include "wweallstars_init.h"
 
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -80,6 +81,32 @@ class WweApp : public rex::ReXApp {
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     if (!ec || std::filesystem::is_directory(dir, ec)) setenv("MESA_SHADER_CACHE_DIR", dir.c_str(), 0);
+  }
+
+  // The PS4's file system tells Default.xex from default.xex (the PC release's folder has the capital letter), and
+  // the SDK checks the host path before the game's own case-blind file system gets to look: use the name that is there.
+  void OnLoadXexImage(std::string& xex_image) override {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path root = "/data/wwe/gamedata";
+    auto lower = [](std::string v) {
+      for (char& c : v) c = char(std::tolower(static_cast<unsigned char>(c)));
+      return v;
+    };
+    bool exact = fs::is_regular_file(root / "default.xex", ec);
+    std::string found;
+    int listed = 0;
+    for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+      const std::string name = it->path().filename().string();
+      if (lower(name) == "default.xex") found = name;
+      if (listed++ < 12) REXLOG_INFO("[files] {}", name);
+    }
+    if (!exact && !found.empty()) {
+      xex_image = "game:\\" + found;
+      REXLOG_INFO("[files] the executable is called '{}' here; loading it under that name", found);
+    } else if (!exact) {
+      REXLOG_ERROR("[files] no default.xex (in any letter case) in {}", root.string());
+    }
   }
 
   void OnPreLaunchModule() override { rex::kernel::xboxkrnl::SetGuestSwapHook(&OnGuestSwap); }
