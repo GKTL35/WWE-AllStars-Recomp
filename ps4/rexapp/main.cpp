@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <unistd.h>
 
 #include <ps4_kit.h>
 #include <ps4_kit_diag.h>
@@ -133,7 +134,15 @@ class WweApp : public rex::ReXApp {
     }
   }
 
-  void OnPreLaunchModule() override { rex::kernel::xboxkrnl::SetGuestSwapHook(&OnGuestSwap); }
+  void OnPreLaunchModule() override {
+    rex::kernel::xboxkrnl::SetGuestSwapHook(&OnGuestSwap);
+    // Diagnostics: if the file /data/wwe/profile.on exists, the kit's hot-spot profiler writes
+    // /data/wwe/profile.log every 10 s (which code each thread spends its time in).
+    if (access("/data/wwe/profile.on", F_OK) == 0) {
+      ps4_hot_profiler_set_enabled(1);
+      REXLOG_INFO("[profile] hot-spot profiler on (profile.log)");
+    }
+  }
   void OnShutdown() override { rex::kernel::xboxkrnl::SetGuestSwapHook(nullptr); }
 };
 
