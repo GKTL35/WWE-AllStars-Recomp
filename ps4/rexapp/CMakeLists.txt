@@ -40,7 +40,7 @@ target_compile_options(wwe_guest PRIVATE ${WWE_GUEST_OPT} -g0 -ffp-contract=off 
 # The game's own fixes and cheats, the same files as the PC build (they read their settings from cvars.cpp).
 get_filename_component(WWE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(WWE_APP_SOURCES main.cpp stubs.cpp cvars.cpp "${WWE_ROOT}/src/cheats.cpp" "${WWE_ROOT}/src/game_bug_fixes.cpp"
-    entrances.cpp "${WWE_ROOT}/src/faster_starts.cpp")
+    entrances.cpp "${WWE_ROOT}/src/faster_starts.cpp" "${WWE_ROOT}/src/unlock_everything.cpp")
 if(WWE_AUTO_STUBS AND EXISTS "${WWE_AUTO_STUBS}")
     list(APPEND WWE_APP_SOURCES "${WWE_AUTO_STUBS}")
 endif()

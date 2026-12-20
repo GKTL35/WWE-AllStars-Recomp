@@ -18,3 +18,12 @@ REXCVAR_DEFINE_BOOL(wwe_short_loading_screens, true, "WWEAllStars",
                     "Cut three fixed waits of the pre-match load (2.0 s before the intro movie, "
                     "5.0 s and 3.0 s before the bell) to one tick (ignored in online matches)")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
+// Unlock everything (src/unlock_everything.cpp): every wrestler, arena (also the arena list of the Steel Cage
+// match), attire, Create A Superstar move, entrance and Fantasy Warfare match. On by default in this build;
+// nothing is written to the save but what the game itself awards. Turn it off with
+// `wwe_unlock_everything = false` in /data/wwe/wweallstars.toml. Read at the next start.
+REXCVAR_DEFINE_BOOL(wwe_unlock_everything, true, "WWEAllStars",
+                    "Unlock every wrestler, arena, attire, Create a Superstar move, entrance "
+                    "and Fantasy Warfare match; progress earned while it is on is still saved")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
