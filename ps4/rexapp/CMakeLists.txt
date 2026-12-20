@@ -34,7 +34,8 @@ rexglue_apply_target_settings(wwe_guest)
 target_precompile_headers(wwe_guest PRIVATE "${WWE_GENERATED}/wweallstars_pch.h")
 # No debug info, the guest's floating point unfused (the Jaguar has no FMA unit), no strict aliasing (guest memory is
 # read through any type).
-target_compile_options(wwe_guest PRIVATE -O1 -g0 -ffp-contract=off -fno-strict-aliasing)
+set(WWE_GUEST_OPT "-O2" CACHE STRING "Optimisation level of the recompiled game code (-O1 builds faster, -O2 runs faster)")
+target_compile_options(wwe_guest PRIVATE ${WWE_GUEST_OPT} -g0 -ffp-contract=off -fno-strict-aliasing)
 
 set(WWE_APP_SOURCES main.cpp stubs.cpp)
 if(WWE_AUTO_STUBS AND EXISTS "${WWE_AUTO_STUBS}")
