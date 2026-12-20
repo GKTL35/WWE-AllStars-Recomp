@@ -9,7 +9,7 @@
 #include <rex/hook.h>
 #include <rex/system/kernel_state.h>
 
-#include "guest_memory.h"
+#include "../../src/guest_memory.h"
 
 REXCVAR_DEFINE_BOOL(wwe_60fps_entrances, true, "WWEAllStars",
                     "Run entrances and the arena intro at 60 fps instead of the original 30");
