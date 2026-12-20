@@ -5,7 +5,7 @@
 #   bash wwe-ps4-build-wsl.sh clean    start the build folder over
 # NOT TESTED on a console by its author: errors are collected into ~/wwe-port/ps4-errors.txt for me.
 set -uo pipefail
-VERSION=00.13
+VERSION=00.14
 W="$HOME/wwe-port"; WWE="$W/wwe"; KIT="$HOME/ps4-kit"
 REF="$W/ref"; SDK="$W/sdk-ps4"; UP="$W/rexglue-up"; GEN="$W/gen-ps4"; ST="$W/gen-stage"; B="$W/build-rexapp"
 KIT_COMMIT=9c4db0d987978a6f8220df19c1b2b7f4ca25ffb1
@@ -75,7 +75,7 @@ WP="$WWE/ps4/patches/sdk-wwe.patch"
 if [ -f "$WP" ]; then
   WH=$(sha256sum "$WP" | cut -d' ' -f1)
   if [ "$(cat "$SDK/.wwe-patch-hash" 2>/dev/null)" != "$WH" ]; then
-    git -C "$SDK" apply --numstat "$WP" | awk '{print $3}' | while read -r f; do git -C "$SDK" checkout -q -- "$f" 2>/dev/null || true; done
+    git -C "$SDK" apply --numstat "$WP" | awk '{print $3}' | while read -r f; do git -C "$SDK" checkout -q -- "$f" 2>/dev/null || rm -f "$SDK/$f"; done
     git -C "$SDK" apply --whitespace=nowarn "$WP" || die "ps4/patches/sdk-wwe.patch does not apply (send me this line)"
     echo "$WH" > "$SDK/.wwe-patch-hash"
     echo "applied ps4/patches/sdk-wwe.patch to the SDK"
