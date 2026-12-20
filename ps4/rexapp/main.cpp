@@ -107,6 +107,30 @@ class WweApp : public rex::ReXApp {
     } else if (!exact) {
       REXLOG_ERROR("[files] no default.xex (in any letter case) in {}", root.string());
     }
+
+    // Title Update 2 (default.xexp) must sit next to the xex; the generated code is for the
+    // patched image (entry 0x8241A7E0), not the base one (0x8241A8E0).
+    const std::string xex_name = !found.empty() ? found : std::string("default.xex");
+    const fs::path want = root / (xex_name + "p");
+    bool have_patch = fs::is_regular_file(want, ec);
+    if (!have_patch) {
+      for (const fs::path& dir : {root, fs::path("/data/wwe/updatedata"), fs::path("/data/wwe")}) {
+        for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+          if (lower(it->path().filename().string()) != "default.xexp") continue;
+          fs::copy_file(it->path(), want, fs::copy_options::overwrite_existing, ec);
+          REXLOG_INFO("[files] copied {} -> {} ({})", it->path().string(), want.string(),
+                      ec ? ec.message() : "ok");
+          have_patch = !ec;
+          break;
+        }
+        if (have_patch) break;
+      }
+    }
+    if (have_patch) {
+      REXLOG_INFO("[files] Title Update 2 patch present: {}", want.string());
+    } else {
+      REXLOG_ERROR("[files] default.xexp (Title Update 2) NOT FOUND - put it in {}", root.string());
+    }
   }
 
   void OnPreLaunchModule() override { rex::kernel::xboxkrnl::SetGuestSwapHook(&OnGuestSwap); }
