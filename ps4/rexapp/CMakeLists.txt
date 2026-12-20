@@ -56,4 +56,4 @@ rexglue_configure_target(wweallstars GPU_PLUGINS xenos)
 ps4_kit_link_mesa(wweallstars)
 ps4_kit_app(wweallstars)
 # The libc members the kit wraps have to be pulled in by name, or create-fself refuses the eboot.
-target_link_options(wweallstars PRIVATE --undefined=getaddrinfo --undefined=malloc_usable_size -Wl,--error-limit=0)
+target_link_options(wweallstars PRIVATE --undefined=getaddrinfo --undefined=malloc_usable_size --error-limit=0)
