@@ -5,14 +5,16 @@
 #   bash wwe-ps4-build-wsl.sh clean    start the build folder over
 # NOT TESTED on a console by its author: errors are collected into ~/wwe-port/ps4-errors.txt for me.
 set -uo pipefail
-VERSION=00.08
+VERSION=00.09
 W="$HOME/wwe-port"; WWE="$W/wwe"; KIT="$HOME/ps4-kit"
 REF="$W/ref"; SDK="$W/sdk-ps4"; UP="$W/rexglue-up"; GEN="$W/gen-ps4"; ST="$W/gen-stage"; B="$W/build-rexapp"
 KIT_COMMIT=9c4db0d987978a6f8220df19c1b2b7f4ca25ffb1
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 say() { printf '\n== %s\n' "$*"; }
 die() { printf '\nFAILED: %s\n' "$*" >&2; exit 1; }
-[ -d "$WWE/generated/default" ] || die "no generated code: run wwe-codegen-wsl.sh first"
+GENDIR=default; [ -d "$WWE/generated/ps4" ] && GENDIR=ps4
+[ -d "$WWE/generated/$GENDIR" ] || die "no generated code: run wwe-codegen-wsl.sh first"
+echo "generated code: $GENDIR"
 [ -f "$KIT/toolchain/env.sh" ] || die "no ~/ps4-kit: run setup-ps4-wsl.sh first"
 [ "${1:-}" = clean ] && rm -rf "$B"
 mkdir -p "$W" "$REF"
@@ -87,7 +89,7 @@ done
 
 say "4/6 the game's recompiled code for the PS4"
 rm -rf "$ST"; mkdir -p "$ST"
-rsync -a "$WWE/generated/default/" "$ST/" || die "no generated code in $WWE/generated/default"
+rsync -a "$WWE/generated/$GENDIR/" "$ST/" || die "no generated code in $WWE/generated/$GENDIR"
 PCH="$ST/wweallstars_pch.h"
 [ -f "$PCH" ] || die "no wweallstars_pch.h in the generated code"
 if grep -q '^#if REX_PLATFORM_WIN32 || (REX_PLATFORM_MAC && REX_ARCH_ARM64)' "$PCH"; then
