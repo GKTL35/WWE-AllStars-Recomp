@@ -5,7 +5,7 @@
 #   bash wwe-ps4-build-wsl.sh clean    start the build folder over
 # NOT TESTED on a console by its author: errors are collected into ~/wwe-port/ps4-errors.txt for me.
 set -uo pipefail
-VERSION=00.10
+VERSION=00.11
 W="$HOME/wwe-port"; WWE="$W/wwe"; KIT="$HOME/ps4-kit"
 REF="$W/ref"; SDK="$W/sdk-ps4"; UP="$W/rexglue-up"; GEN="$W/gen-ps4"; ST="$W/gen-stage"; B="$W/build-rexapp"
 KIT_COMMIT=9c4db0d987978a6f8220df19c1b2b7f4ca25ffb1
@@ -100,6 +100,13 @@ if ! grep -q 'REX_PLATFORM_PS4' "$PCH"; then
 fi
 python3 -I "$WWE/ps4/tools/patch_switch_traps.py" "$ST/*.cpp" > "$W/patch_switch_traps.log" 2>&1 || { tail -20 "$W/patch_switch_traps.log"; die "patch_switch_traps failed (send me the lines above)"; }
 tail -1 "$W/patch_switch_traps.log"
+# The Jaguar has no fused multiply-add, so std::fma runs in software (~14 % of the game's CPU time in the
+# profile). wwe_fma (ps4/rexapp/wwe_fma.h) gives the same result with ordinary multiplies and adds.
+[ -f "$WWE/ps4/rexapp/wwe_fma.h" ] || die "ps4/rexapp/wwe_fma.h is missing (the project pull failed?)"
+cat "$WWE/ps4/rexapp/wwe_fma.h" >> "$PCH"
+FMA_FILES=$(grep -l 'std::fma(' "$ST"/*.cpp 2>/dev/null | wc -l)
+grep -l 'std::fma(' "$ST"/*.cpp 2>/dev/null | xargs -r sed -i 's/std::fma(/wwe_fma(/g'
+echo "fast fma: $FMA_FILES files use it"
 # only the files whose text changed are copied, so Ninja rebuilds only those
 python3 -I - "$ST" "$GEN" <<'PY'
 import filecmp, os, shutil, sys
