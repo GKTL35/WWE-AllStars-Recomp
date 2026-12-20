@@ -5,7 +5,7 @@
 #   bash wwe-ps4-build-wsl.sh clean    start the build folder over
 # NOT TESTED on a console by its author: errors are collected into ~/wwe-port/ps4-errors.txt for me.
 set -uo pipefail
-VERSION=00.17
+VERSION=00.18
 W="$HOME/wwe-port"; WWE="$W/wwe"; KIT="$HOME/ps4-kit"
 REF="$W/ref"; SDK="$W/sdk-ps4"; UP="$W/rexglue-up"; GEN="$W/gen-ps4"; ST="$W/gen-stage"; B="$W/build-rexapp"
 KIT_COMMIT=9c4db0d987978a6f8220df19c1b2b7f4ca25ffb1
@@ -166,8 +166,13 @@ for name, params in undef:
     args = ', '.join(f'{t.strip()} a{i}' for i, t in enumerate(params.split(',')) if t.strip())
     body = '' if ret == 'void' else (' return false;' if ret == 'bool' else ' return {};')
     lines.append(f'{ret} {name}({args}) {{{body} }}\n')
-new = ''.join(lines)
 old = open(out).read() if glob.glob(out) else ''
+have = {l.split('(')[0].split()[-1] for l in lines[2:]}
+for l in old.splitlines(True)[2:]:   # keep the stand-ins from earlier rounds
+    nm = l.split('(')[0].split()[-1] if '(' in l else ''
+    if nm and nm not in have:
+        lines.append(l if l.endswith('\n') else l + '\n')
+new = ''.join(lines)
 open(out, 'w').write(new)
 print(f'{len(undef)} hook stand-in(s) written' + (' (unchanged)' if new == old else ''))
 sys.exit(0 if new != old else 2)
