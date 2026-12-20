@@ -5,7 +5,7 @@
 #   bash wwe-ps4-build-wsl.sh clean    start the build folder over
 # NOT TESTED on a console by its author: errors are collected into ~/wwe-port/ps4-errors.txt for me.
 set -uo pipefail
-VERSION=00.13
+VERSION=00.15
 W="$HOME/wwe-port"; WWE="$W/wwe"; KIT="$HOME/ps4-kit"
 REF="$W/ref"; SDK="$W/sdk-ps4"; UP="$W/rexglue-up"; GEN="$W/gen-ps4"; ST="$W/gen-stage"; B="$W/build-rexapp"
 KIT_COMMIT=9c4db0d987978a6f8220df19c1b2b7f4ca25ffb1
@@ -141,6 +141,7 @@ say "5/6 configure and compile (very long the first time; keep the window open)"
 source "$KIT/toolchain/env.sh"
 export PATH="$PSB/host-tools/bin:$PATH"
 STUBS="$W/stubs_auto.cpp"
+rm -f "$STUBS"   # recreated below for the hooks that are still not compiled (the cheats and fixes are real now)
 configure() {
   local extra=""; [ -f "$STUBS" ] && extra="-DWWE_AUTO_STUBS=$STUBS"
   ps4_cmake -S "$WWE/ps4/rexapp" -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=Release \
