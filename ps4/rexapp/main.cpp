@@ -1,0 +1,89 @@
+// WWE All Stars Recomp on the PS4 (title ID PWWE00001), on the PS4 SDK of iHaiDeeZ's Gears of War 2 port.
+//
+// Files on the console (the folder is the app's data folder: the SDK's executable and user folder on the PS4):
+//   /data/wwe/gamedata/      the disc's files (default.xex ...)
+//   /data/wwe/updatedata/    Title Update 2 (default.xexp)
+//   /data/wwe/user/          the profile and the saves
+//   /data/wwe/cache/         the translated shaders; cache/mesa: the GPU driver's compiled shaders
+//   /data/wwe/logs/          one log for every session; wweallstars.toml: the settings
+//   boot-trace.log, crash.log: ps4-kit's start-up trace and crash record
+#include "wweallstars_init.h"
+
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <system_error>
+
+#include <ps4_kit.h>
+#include <ps4_kit_diag.h>
+#include <ps4_vk_wsi.h>
+
+#include <rex/cvar.h>
+#include <rex/filesystem.h>
+#include <rex/kernel/xboxkrnl/video.h>
+#include <rex/logging.h>
+#include <rex/rex_app.h>
+#include <rex/runtime.h>
+
+PS4_DIAG_DATA_DIR("/data/wwe");
+
+extern "C" void ps4_kit_configure_heap(ps4_kit_heap_options* options) {
+  options->log_tag = "wwe";
+  options->source_order = PS4_KIT_HEAP_DIRECT_FIRST;
+}
+
+namespace {
+
+void SetDefault(const char* name, const char* value) {
+  if (!rex::cvar::HasNonDefaultValue(name)) rex::cvar::SetFlagByName(name, value);
+}
+
+std::atomic<uint32_t> g_swaps{0};
+void OnGuestSwap() {
+  const uint32_t n = g_swaps.fetch_add(1, std::memory_order_relaxed) + 1;
+  if (n == 1 || n == 60 || n % 600 == 0) REXLOG_INFO("[frames] {} frames presented", n);
+}
+
+}  // namespace
+
+class WweApp : public rex::ReXApp {
+ public:
+  using rex::ReXApp::ReXApp;
+  static std::unique_ptr<rex::ui::WindowedApp> Create(rex::ui::WindowedAppContext& ctx) {
+    return std::unique_ptr<WweApp>(new WweApp(ctx, "wweallstars", PPCImageConfig));
+  }
+
+ protected:
+  // The SDK's Xenos GPU (Vulkan back end), linked into the eboot.
+  void OnPreSetup(rex::RuntimeConfig& config) override {
+    if (config.gpu_plugin.empty()) config.gpu_plugin = "xenos";
+    // Textures whose fetch constants Xenia calls invalid are real ones in the 360 games seen so far.
+    SetDefault("gpu_allow_invalid_fetch_constants", "true");
+    // The guest's vblanks at the display's, with the flips at the vblank (no tearing).
+    SetDefault("vblank_from_display", "true");
+    ps4kit::set_force_vsync(true);
+  }
+
+  void OnConfigurePaths(rex::PathConfig& paths) override {
+    paths.game_data_root = "/data/wwe/gamedata";
+    paths.update_data_root = "/data/wwe/updatedata";
+    paths.user_data_root = "/data/wwe/user";
+    paths.cache_root = "/data/wwe/cache";
+  }
+
+  void OnPostInitLogging() override {
+    REXLOG_INFO("WWE All Stars Recomp for the PS4, build {}; the CPU cores run at {} MHz", WWE_PS4_VERSION,
+                ps4_kit_cpu_mhz());
+    // RADV's disk cache only runs with a folder in MESA_SHADER_CACHE_DIR; the GPU driver reads it when the SDK
+    // creates its Vulkan device, which comes after this.
+    const std::string dir = std::string(ps4_diag_data_dir()) + "/cache/mesa";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (!ec || std::filesystem::is_directory(dir, ec)) setenv("MESA_SHADER_CACHE_DIR", dir.c_str(), 0);
+  }
+
+  void OnPreLaunchModule() override { rex::kernel::xboxkrnl::SetGuestSwapHook(&OnGuestSwap); }
+  void OnShutdown() override { rex::kernel::xboxkrnl::SetGuestSwapHook(nullptr); }
+};
+
+REX_DEFINE_APP(wweallstars, WweApp::Create)
