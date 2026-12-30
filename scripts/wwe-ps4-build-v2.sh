@@ -3,9 +3,11 @@
 # Run in WSL (Ubuntu), the files of this folder beside this script: icon0.png, pic1.png.
 #   bash wwe-ps4-build-wsl.sh          build (or continue building)
 #   bash wwe-ps4-build-wsl.sh clean    start the build folder over
+#   bash wwe-ps4-build-wsl.sh full     FULL edition: the game files go inside the .pkg (for your own use; needs the
+#                                      extracted recomp release, see REL below; about 6-10 GB free in WSL)
 # NOT TESTED on a console by its author: errors are collected into ~/wwe-port/ps4-errors.txt for me.
 set -uo pipefail
-VERSION=00.20
+VERSION=00.21
 W="$HOME/wwe-port"; WWE="$W/wwe"; KIT="$HOME/ps4-kit"
 REF="$W/ref"; SDK="$W/sdk-ps4"; UP="$W/rexglue-up"; GEN="$W/gen-ps4"; ST="$W/gen-stage"; B="$W/build-rexapp"
 KIT_COMMIT=9c4db0d987978a6f8220df19c1b2b7f4ca25ffb1
@@ -16,6 +18,7 @@ GENDIR=default; [ -d "$WWE/generated/ps4" ] && GENDIR=ps4
 [ -d "$WWE/generated/$GENDIR" ] || die "no generated code: run wwe-codegen-wsl.sh first"
 echo "generated code: $GENDIR"
 [ -f "$KIT/toolchain/env.sh" ] || die "no ~/ps4-kit: run setup-ps4-wsl.sh first"
+FULL=0; for a in "$@"; do [ "$a" = full ] && FULL=1; done
 [ "${1:-}" = clean ] && rm -rf "$B"
 mkdir -p "$W" "$REF"
 
@@ -205,7 +208,28 @@ ICON="$(findart icon0.png)"; PIC="$(findart pic1.png)"
 if [ -n "$ICON" ]; then cp "$ICON" "$STAGE/sce_sys/icon0.png"; echo "icon: $ICON"
 else cp "$KIT/samples/kit-test/sce_sys/icon0.png" "$STAGE/sce_sys/"; echo "WARNING: icon0.png not next to the script, using the ps4-kit test icon"; fi
 if [ -n "$PIC" ]; then cp "$PIC" "$STAGE/sce_sys/pic1.png"; echo "splash: $PIC"; else echo "NOTE: pic1.png not next to the script, no splash image"; fi
+SUFFIX=""
+if [ "$FULL" = 1 ]; then
+  if [ -z "${REL:-}" ]; then
+    for d in /mnt/c/Users/*/Downloads/WWEAllStarsRecomp-2.0.0-9c265f1-win-x64 /mnt/c/Users/*/Downloads/WWEAllStarsRecomp-1.0.0-4cd791d-win-x64; do
+      [ -d "$d/gamedata" ] && REL="$d" && break
+    done
+  fi
+  [ -d "${REL:-}/gamedata" ] || die "full edition: no extracted recomp release with gamedata/ (set REL=/path/to/WWEAllStarsRecomp-...)"
+  echo "full edition: copying the game files from $REL into the package (this takes a while)"
+  mkdir -p "$STAGE/gamedata" "$STAGE/updatedata"
+  cp -r "$REL/gamedata/." "$STAGE/gamedata/" || die "could not copy gamedata"
+  [ -d "$REL/updatedata" ] && cp -r "$REL/updatedata/." "$STAGE/updatedata/"
+  # the app cannot copy default.xexp into the read-only package at run time: put it next to the xex now
+  XEXP="$(find "$STAGE/gamedata" "$STAGE/updatedata" -maxdepth 1 -iname default.xexp | head -1)"
+  [ -n "$XEXP" ] || die "full edition: no default.xexp (Title Update 2) in the release's gamedata/ or updatedata/"
+  XNAME="$(basename "$(find "$STAGE/gamedata" -maxdepth 1 -iname default.xex | head -1)")"
+  [ -n "$XNAME" ] || die "full edition: no default.xex in gamedata/"
+  [ -f "$STAGE/gamedata/${XNAME}p" ] || cp "$XEXP" "$STAGE/gamedata/${XNAME}p"
+  du -sh "$STAGE" | sed 's/^/package contents: /'
+  SUFFIX="-full"
+fi
 PKG="$(NO_RIGHT_SPRX=1 bash "$KIT/scripts/make-pkg.sh" "$STAGE" PWWE00001 "WWEAllStarsRecomp" "$VERSION" ALLSTARSRECOMP "$PSB/out" | tail -1)"
-mkdir -p "$KIT/out"; cp "$PKG" "$KIT/out/WWEAllStarsRecomp-v$VERSION.pkg"
-ls -la "$KIT/out/WWEAllStarsRecomp-v$VERSION.pkg"
-echo; echo "Copy it to Documents:  cp $KIT/out/WWEAllStarsRecomp-v$VERSION.pkg /mnt/c/Users/alsay/OneDrive/Documents/ps4/"
+mkdir -p "$KIT/out"; cp "$PKG" "$KIT/out/WWEAllStarsRecomp-v$VERSION$SUFFIX.pkg"
+ls -la "$KIT/out/WWEAllStarsRecomp-v$VERSION$SUFFIX.pkg"
+echo; echo "Copy it to Documents:  cp $KIT/out/WWEAllStarsRecomp-v$VERSION$SUFFIX.pkg /mnt/c/Users/alsay/OneDrive/Documents/ps4/"

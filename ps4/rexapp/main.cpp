@@ -7,6 +7,8 @@
 //   /data/wwe/cache/         the translated shaders; cache/mesa: the GPU driver's compiled shaders
 //   /data/wwe/logs/          one log for every session; wweallstars.toml: the settings
 //   boot-trace.log, crash.log: ps4-kit's start-up trace and crash record
+// Full edition (build script option "full"): the disc's files and the title update are inside the package, in
+// /app0/gamedata and /app0/updatedata (read-only). The saves, cache, logs and settings stay in /data/wwe.
 #include "wweallstars_init.h"
 
 #include <cctype>
@@ -40,6 +42,17 @@ void SetDefault(const char* name, const char* value) {
   if (!rex::cvar::HasNonDefaultValue(name)) rex::cvar::SetFlagByName(name, value);
 }
 
+// The game files come from the package when it carries them (/app0/gamedata), else from /data/wwe.
+bool GameInPackage() {
+  std::error_code ec;
+  return std::filesystem::is_directory("/app0/gamedata", ec);
+}
+const char* GameRoot() { return GameInPackage() ? "/app0/gamedata" : "/data/wwe/gamedata"; }
+const char* UpdateRoot() {
+  std::error_code ec;
+  return std::filesystem::is_directory("/app0/updatedata", ec) ? "/app0/updatedata" : "/data/wwe/updatedata";
+}
+
 std::atomic<uint32_t> g_swaps{0};
 void OnGuestSwap() {
   const uint32_t n = g_swaps.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -67,15 +80,15 @@ class WweApp : public rex::ReXApp {
   }
 
   void OnConfigurePaths(rex::PathConfig& paths) override {
-    paths.game_data_root = "/data/wwe/gamedata";
-    paths.update_data_root = "/data/wwe/updatedata";
+    paths.game_data_root = GameRoot();
+    paths.update_data_root = UpdateRoot();
     paths.user_data_root = "/data/wwe/user";
     paths.cache_root = "/data/wwe/cache";
   }
 
   void OnPostInitLogging() override {
-    REXLOG_INFO("WWE All Stars Recomp for the PS4, build {}; the CPU cores run at {} MHz", WWE_PS4_VERSION,
-                ps4_kit_cpu_mhz());
+    REXLOG_INFO("WWE All Stars Recomp for the PS4, build {}; the CPU cores run at {} MHz; game files from {}",
+                WWE_PS4_VERSION, ps4_kit_cpu_mhz(), GameRoot());
     // RADV's disk cache only runs with a folder in MESA_SHADER_CACHE_DIR; the GPU driver reads it when the SDK
     // creates its Vulkan device, which comes after this.
     const std::string dir = std::string(ps4_diag_data_dir()) + "/cache/mesa";
@@ -89,7 +102,7 @@ class WweApp : public rex::ReXApp {
   void OnLoadXexImage(std::string& xex_image) override {
     namespace fs = std::filesystem;
     std::error_code ec;
-    const fs::path root = "/data/wwe/gamedata";
+    const fs::path root = GameRoot();
     auto lower = [](std::string v) {
       for (char& c : v) c = char(std::tolower(static_cast<unsigned char>(c)));
       return v;
@@ -115,7 +128,7 @@ class WweApp : public rex::ReXApp {
     const fs::path want = root / (xex_name + "p");
     bool have_patch = fs::is_regular_file(want, ec);
     if (!have_patch) {
-      for (const fs::path& dir : {root, fs::path("/data/wwe/updatedata"), fs::path("/data/wwe")}) {
+      for (const fs::path& dir : {root, fs::path(UpdateRoot()), fs::path("/data/wwe")}) {
         for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
           if (lower(it->path().filename().string()) != "default.xexp") continue;
           fs::copy_file(it->path(), want, fs::copy_options::overwrite_existing, ec);
