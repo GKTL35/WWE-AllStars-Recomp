@@ -2,6 +2,9 @@
   <img src="docs/images/banner.jpg" alt="WWE All Stars Recomp: an unofficial PC port of the Xbox 360 game, statically recompiled to native x86-64 with a Vulkan renderer" width="100%">
 </p>
 
+> **PS4 port (GoldHEN):** build instructions, scripts and art are in [`ps4/`](ps4/README.md).
+
+
 An unofficial Windows version of WWE All Stars (Xbox 360, 2011). The game's PowerPC code
 is translated ahead of time to native x86-64 with [ReXGlue](https://github.com/rexglue/rexglue-sdk),
 and a native Vulkan renderer draws the game's own Direct3D 9 calls. It is not an emulator
